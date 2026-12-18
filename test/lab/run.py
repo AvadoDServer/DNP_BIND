@@ -180,6 +180,7 @@ def package_update(name, ip):
 LOCAL = {  # every fixed name in build/bind/*.hosts -> address
     "my.ava.do": "172.33.1.9", "ipfs.my.ava.do": "172.33.1.5", "dappmanager.my.ava.do": "172.33.1.7",
     "wamp.my.ava.do": "172.33.1.8", "remoteconnect.my.ava.do": "172.33.1.20",
+    "admin.my.ava.do": "172.33.1.9", "bind.my.ava.do": "172.33.1.2",
     "my.avado": "172.33.1.9", "ipfs.avado": "172.33.1.5", "dappmanager.avado": "172.33.1.7",
     "wamp.avado": "172.33.1.8", "remoteconnect.avado": "172.33.1.20",
     "my.dappnode": "172.33.1.9", "admin.dappnode": "172.33.1.9", "ethchain.dappnode": "172.33.1.6",
