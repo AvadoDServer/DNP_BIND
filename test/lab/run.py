@@ -219,6 +219,10 @@ def t_names(a):
     check("a container's own lookup (through Docker's DNS) finds my.ava.do", "172.33.1.9" in r, r.split("\n")[0])
     r = docker("exec", APP, "dig", "+tries=1", "@172.33.1.2", "my.ava.do", "AXFR", ok=False).stdout
     check("the whole zone can not be copied", "Transfer failed" in r)
+    # One reserve of address space per thread, and the kernel filled them all with
+    # huge pages: 50 threads on a box with 16 cores used 270 MB instead of 32
+    total, huge = named_memory()
+    check("named takes hardly any huge pages", huge < 20, f"{huge} of {total} MB")
     check("outside: rpc.ava.do comes from the internet", dig("rpc.ava.do").data == ["203.0.113.20"])
     check("inside: care.my.ava.do does not", dig("care.my.ava.do").status == "NXDOMAIN")
 
@@ -604,11 +608,8 @@ def t_soak(a):
     for line in odd[:20]:
         info(line)
     check(f"{minute} minutes of steady questions: no error, nothing lost", not odd, f"{len(odd)} odd minutes")
-    # BIND 9.20 uses jemalloc, which keeps about 64 MB of empty address space in
-    # reserve. The kernel can fill that with huge pages at any moment: one step of
-    # about 75 MB. So: a limit for the sum, and the rest has to stay flat.
     total, rest = [m for m, _ in memory], [m - huge for m, huge in memory]
-    check("named uses less than 200 MB", max(total) < 200, f"MB per minute: {total}")
+    check("named uses less than 100 MB", max(total) < 100, f"MB per minute: {total}")
     check("apart from huge pages its memory stays flat", max(rest[len(rest) // 2:]) < 1.5 * rest[0] + 20, f"MB per minute: {rest}")
     log = logs()
     check("named never stopped", log.count("success: BIND_named") == 1 and "exited: BIND_named" not in log)
