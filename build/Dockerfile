@@ -1,8 +1,9 @@
 # Pin the base image to a specific Alpine version + digest instead of the
 # floating "alpine:latest" tag. This makes builds reproducible and prevents
 # silently picking up a changed/compromised upstream image.
-# alpine:3.21 (multi-arch index digest, resolved 2026-06-15)
-FROM --platform=linux/amd64 alpine:3.21@sha256:48b0309ca019d89d40f670aa1bc06e426dc0931948452e8491e3d65087abc07d
+# alpine:3.25 (multi-arch index digest, resolved 2026-12-18, supported until
+# 2028-11). Its bind is the 9.20 series; 9.18 gets no security fixes any more.
+FROM --platform=linux/amd64 alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 # --no-cache always pulls the current package index, so security updates for
 # bind/supervisor are still picked up at build time despite the pinned base.
@@ -15,7 +16,7 @@ RUN apk --no-cache upgrade && \
 COPY bind /config/
 COPY entrypoint.sh /usr/bin/
 
-COPY supervisord.conf .
+COPY supervisord.conf clock-watch.sh ./
 # COPY dnscrypt-proxy.toml .
 
 EXPOSE 53/udp

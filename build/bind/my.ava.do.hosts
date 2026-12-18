@@ -1,7 +1,7 @@
 $ORIGIN .
 $TTL 38400		; 10 hours 40 minutes
 my.ava.do		IN SOA	my.ava.do. administrator.my.ava.do. (
-				2026110501 ; serial
+				2026121801 ; serial
 				10800      ; refresh (3 hours)
 				3600       ; retry (1 hour)
 				604800     ; expire (1 week)
@@ -14,3 +14,7 @@ ipfs A	172.33.1.5
 dappmanager	A	172.33.1.7
 wamp A 172.33.1.8
 remoteconnect A 172.33.1.20
+; The DAPPMANAGER writes these two as well, but only once a minute: without them
+; https://admin.my.ava.do did not exist for up to a minute after every start
+admin A 172.33.1.9
+bind A 172.33.1.2
