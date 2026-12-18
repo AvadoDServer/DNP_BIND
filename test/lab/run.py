@@ -149,6 +149,13 @@ def named_rss():
     return int(r.split()[1]) // 1024 if r.split() else 0
 
 
+def named_memory():
+    """MB in use (also what is swapped out), and how much of it is in huge pages"""
+    r = docker("exec", BIND, "sh", "-c", "P=$(pidof named); cat /proc/$P/status /proc/$P/smaps_rollup", ok=False).stdout
+    kb = lambda field: int((re.search(field + r":\s+(\d+)", r) or [0, 0])[1])
+    return (kb("VmRSS") + kb("VmSwap")) // 1024, kb("AnonHugePages") // 1024
+
+
 def logs(since=None):
     r = docker("logs", *(["--since", since] if since else []), BIND, ok=False)
     return r.stdout + r.stderr
@@ -570,7 +577,7 @@ def t_soak(a):
     """Steady questions for a long time, while names change and the internet drops now and then"""
     bind_up(a.image)
     works()
-    end, minute, rss, lost, odd = time.time() + a.soak * 60, 0, [], 0, []
+    end, minute, memory, odd = time.time() + a.soak * 60, 0, [], []
     while time.time() < end:
         minute += 1
         with concurrent.futures.ThreadPoolExecutor(4) as pool:
@@ -581,7 +588,6 @@ def t_soak(a):
                 time.sleep(3)
             for job in jobs:
                 r = job.result()
-                lost += r["lost"]
                 if r["lost"] or "SERVFAIL" in r["codes"]:
                     odd.append(f"minute {minute}: {r}")
         if minute % 10 == 0:  # 5 s without internet: the box's own names go on
@@ -591,13 +597,18 @@ def t_soak(a):
             web("link", "up")
             if not g.data or works(15) is None:
                 odd.append(f"minute {minute}: trouble with the internet away")
-        rss.append(named_rss())
+        memory.append(named_memory())
         if minute % 5 == 1:
-            info(f"minute {minute}: named {rss[-1]} MB, threads {docker('exec', BIND, 'sh', '-c', 'ls /proc/$(pidof named)/task | wc -l').stdout.strip()}")
+            info(f"minute {minute}: named {memory[-1][0]} MB ({memory[-1][1]} in huge pages), threads {docker('exec', BIND, 'sh', '-c', 'ls /proc/$(pidof named)/task | wc -l').stdout.strip()}")
     for line in odd[:20]:
         info(line)
     check(f"{minute} minutes of steady questions: no error, nothing lost", not odd, f"{len(odd)} odd minutes")
-    check("memory stays flat in the second half", max(rss[len(rss) // 2:]) < 1.5 * rss[len(rss) // 2] + 20, f"MB per minute: {rss}")
+    # BIND 9.20 uses jemalloc, which keeps about 64 MB of empty address space in
+    # reserve. The kernel can fill that with huge pages at any moment: one step of
+    # about 75 MB. So: a limit for the sum, and the rest has to stay flat.
+    total, rest = [m for m, _ in memory], [m - huge for m, huge in memory]
+    check("named uses less than 200 MB", max(total) < 200, f"MB per minute: {total}")
+    check("apart from huge pages its memory stays flat", max(rest[len(rest) // 2:]) < 1.5 * rest[0] + 20, f"MB per minute: {rest}")
     log = logs()
     check("named never stopped", log.count("success: BIND_named") == 1 and "exited: BIND_named" not in log)
     bad = [l for l in log.split("\n") if re.search(r"assert|crash|out of memory|critical|error", l, re.I)]
